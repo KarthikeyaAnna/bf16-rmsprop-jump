@@ -30,4 +30,6 @@ def jump_np(x, k):
     Lm1 = np.maximum(L - 1, 0)
     pos = 128 * (Lm1 // 73) + _S(1 + Lm1 % 73) + delta     # L > 0
     nonpos = np.maximum(50, 129 + L)                         # L <= 0
-    return np.where(x <= 129, small, np.where(L > 0, pos, nonpos))
+    out = np.where(x <= 129, small, np.where(L > 0, pos, nonpos))
+    # +inf and NaN are fixed points of v -> 0.99 * v
+    return np.where(x >= 0x7F80, x, out)

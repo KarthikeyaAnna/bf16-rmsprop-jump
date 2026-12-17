@@ -46,6 +46,41 @@ python verify.py
 `J(x, k)` against k real steps for every nonnegative finite BF16 `x` and `k = 1..20000`:
 652,800,000 comparisons, 0 mismatches (PyTorch 2.12, CPU).
 
+## PyTorch tensors, CPU and CUDA
+
+```python
+import torch
+from bf16_rmsprop_jump import rmsprop_zero_grad_steps_
+
+square_avg = ...                     # bf16 RMSprop state of rows that were inactive
+skipped = ...                        # int tensor: zero-gradient steps skipped, per element
+rmsprop_zero_grad_steps_(square_avg, skipped)   # bit-identical to running those steps
+```
+
+`jump_encoding(x, k)` is the same formula on int32 encodings; `k` may differ per element.
+
+## Which PyTorch paths it matches
+
+One-step decay map compared with the CPU `foreach=False` map over all 32,640 encodings (`python cuda_check.py`):
+
+| Device | `foreach=False` | `foreach=True` |
+|---|---|---|
+| CUDA (RTX 2080 Ti, RTX 2050; PyTorch 2.12, 2.16 nightly, 2.17 source) | same | same |
+| CPU | same | differs at 14,488 encodings |
+
+CPU `foreach=True` differs because in-place `torch._foreach_mul_` rounds the scalar 0.99 to BF16 (0.98828125) on CPU
+([pytorch/pytorch#208382](https://github.com/pytorch/pytorch/issues/208382), fix in
+[#199562](https://github.com/pytorch/pytorch/pull/199562)). The default CUDA path (`foreach=True`) is covered.
+
++inf and NaN are fixed points of the decay and are returned unchanged.
+
+## Tests
+
+```
+pip install pytest
+python -m pytest -q tests
+```
+
 ## Scope
 
 Derived for BF16, `alpha = 0.99`, `momentum = 0`, `centered = False`, `weight_decay = 0` (with these, a zero gradient
